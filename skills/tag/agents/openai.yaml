@@ -1,0 +1,4 @@
+interface:
+  display_name: "Tag"
+  short_description: "创建 annotated tag 并触发发布流水线"
+  default_prompt: "Use $tag to create and push a user-specified annotated tag with generated release notes."

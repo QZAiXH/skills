@@ -1,0 +1,4 @@
+interface:
+  display_name: "Xray Line Server"
+  short_description: "Deploy Xray line servers with optional landing"
+  default_prompt: "Use $xray-line-server to deploy a new Xray line server with optional WireGuard landing."
