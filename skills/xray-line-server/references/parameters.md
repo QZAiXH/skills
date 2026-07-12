@@ -3,9 +3,9 @@
 ## Cloudflare
 
 - `CF_TOKEN` or `CF_Token`: API token. Needs DNS edit for the zone and Cache Rules edit permissions.
-- `--zone`: Cloudflare zone name, for example `example.com`.
-- `--domain`: XHTTP hostname, for example `line.example.com`.
-- `--ip`: line server public IPv4.
+- `--zone`: Cloudflare zone name supplied by the user.
+- `--domain`: XHTTP hostname supplied by the user.
+- `--ip`: line server public IPv4 supplied by the user.
 
 ## Line Server Deployment
 
@@ -13,20 +13,21 @@ Required:
 
 - `DOMAIN`: XHTTP hostname.
 - `CF_TOKEN` or `CF_Token`: Cloudflare token for acme.sh DNS-01.
+- `REALITY_SERVER_NAME`: REALITY server name supplied by the user.
+- `REALITY_TARGET`: REALITY target supplied by the user.
 
 Recommended:
 
 - `LINE_LABEL`: label used in client output, default `line`.
 - `SSH_PORT`: SSH port to allow through UFW, default `22`.
 - `ACME_EMAIL`: acme.sh account email, default `admin@<DOMAIN>`.
-- `REALITY_SERVER_NAME`: default `www.apple.com`.
-- `REALITY_TARGET`: default `www.apple.com:443`.
 
 Optional landing:
 
-- `LANDING_ENDPOINT`: landing WireGuard endpoint, for example `198.51.100.20:51820`.
+- `LANDING_ENDPOINT`: landing WireGuard endpoint supplied by the user.
 - `LANDING_PUBLIC_KEY`: landing server WireGuard public key.
-- `WG_ADDRESS`: line server WireGuard address, for example `10.88.0.3/32`.
+- `WG_ADDRESS`: line server WireGuard address supplied by the user.
+- `LANDING_ALLOWED_IPS`: optional comma-separated WireGuard allowed routes; defaults to full egress routing when omitted.
 - `LANDING_UUID`: optional; generated when omitted.
 
 Optional fixed client values:
@@ -52,7 +53,9 @@ Required:
 - `DIRECT_UUID`
 - `REALITY_PUBLIC_KEY`
 - `REALITY_SHORT_ID`
+- `REALITY_SERVER_NAME`
 - `XHTTP_PATH`
+- `TEST_URL`
 
 Optional landing:
 
@@ -64,3 +67,4 @@ Defaults:
 - `EXPECT_DIRECT_IP=$LINE_IP`
 - `REALITY_PORT=443`
 - `XHTTP_PORT=8443`
+- `SOCKS_LISTEN=127.0.0.1`

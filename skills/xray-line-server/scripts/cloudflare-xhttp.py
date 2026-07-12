@@ -48,8 +48,8 @@ def request(method, endpoint, token, body=None, allow_404=False):
 
 def main():
     parser = argparse.ArgumentParser(description="Create/update Cloudflare DNS and Cache Rules for XHTTP.")
-    parser.add_argument("--zone", required=True, help="zone name, for example example.com")
-    parser.add_argument("--domain", required=True, help="hostname, for example line.example.com")
+    parser.add_argument("--zone", required=True, help="zone name")
+    parser.add_argument("--domain", required=True, help="hostname")
     parser.add_argument("--ip", required=True, help="line server IPv4")
     parser.add_argument("--token-env", default="CF_TOKEN", help="env var containing token, default CF_TOKEN")
     parser.add_argument("--dry-run", action="store_true")

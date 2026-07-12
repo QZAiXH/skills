@@ -5,33 +5,33 @@ description: Deploy or extend Xray line servers with VLESS REALITY, Cloudflare X
 
 # Xray Line Server
 
-Use scripts first. Keep machine-specific values in environment variables; do not hardcode prior project IPs, UUIDs, domains, paths, or tokens into the skill.
+Use scripts first. Keep machine-specific values in environment variables or user-provided command arguments. Do not store public IP addresses, real deployment hostnames/domains, UUIDs, client paths, deployment labels, tokens, private keys, SSH credentials, or WireGuard/Xray keys in the skill. Generic local or wildcard addresses such as `127.0.0.1` and `0.0.0.0` are acceptable when scripts need them.
 
 ## Workflow
 
 1. Collect parameters: line server SSH access, public IP, XHTTP domain, Cloudflare token, label, and optional landing server details. If landing is absent, deploy direct-only.
 2. Configure Cloudflare from the local machine:
    ```bash
-   CF_TOKEN=... scripts/cloudflare-xhttp.py --zone example.com --domain line.example.com --ip 203.0.113.10
+   CF_TOKEN="$CF_TOKEN" scripts/cloudflare-xhttp.py --zone "$ZONE" --domain "$DOMAIN" --ip "$LINE_PUBLIC_IPV4"
    ```
 3. Copy `scripts/deploy-line-server.sh` to the target line server and run it as root. Provide landing env only when landing is required:
    ```bash
-   DOMAIN=line.example.com CF_TOKEN=... LINE_LABEL=my-line ./deploy-line-server.sh
-   LANDING_ENDPOINT=198.51.100.20:51820 LANDING_PUBLIC_KEY=... WG_ADDRESS=10.88.0.3/32 ./deploy-line-server.sh
+   DOMAIN="$DOMAIN" CF_TOKEN="$CF_TOKEN" LINE_LABEL="$LINE_LABEL" REALITY_SERVER_NAME="$REALITY_SERVER_NAME" REALITY_TARGET="$REALITY_TARGET" ./deploy-line-server.sh
+   DOMAIN="$DOMAIN" CF_TOKEN="$CF_TOKEN" LINE_LABEL="$LINE_LABEL" REALITY_SERVER_NAME="$REALITY_SERVER_NAME" REALITY_TARGET="$REALITY_TARGET" LANDING_ENDPOINT="$LANDING_ENDPOINT" LANDING_PUBLIC_KEY="$LANDING_PUBLIC_KEY" WG_ADDRESS="$WG_ADDRESS" ./deploy-line-server.sh
    ```
 4. If landing is enabled, copy `scripts/add-landing-peer.sh` to the landing server and add the line server WireGuard public key printed by deployment:
    ```bash
-   LINE_WG_PUBLIC_KEY=... LINE_ALLOWED_IP=10.88.0.3/32 LINE_PUBLIC_IP=203.0.113.10 ./add-landing-peer.sh
+   LINE_WG_PUBLIC_KEY="$LINE_WG_PUBLIC_KEY" LINE_ALLOWED_IP="$WG_ADDRESS" LINE_PUBLIC_IP="$LINE_PUBLIC_IPV4" ./add-landing-peer.sh
    ```
 5. Verify from an outside host that has `xray` and `curl`:
    ```bash
-   LINE_IP=203.0.113.10 DOMAIN=line.example.com DIRECT_UUID=... REALITY_PUBLIC_KEY=... REALITY_SHORT_ID=... XHTTP_PATH=... ./verify-line-client.sh
+   LINE_IP="$LINE_PUBLIC_IPV4" DOMAIN="$DOMAIN" DIRECT_UUID="$DIRECT_UUID" REALITY_PUBLIC_KEY="$REALITY_PUBLIC_KEY" REALITY_SHORT_ID="$REALITY_SHORT_ID" REALITY_SERVER_NAME="$REALITY_SERVER_NAME" XHTTP_PATH="$XHTTP_PATH" TEST_URL="$TEST_URL" ./verify-line-client.sh
    ```
    Add `LANDING_UUID` and `EXPECT_LANDING_IP` to verify landing.
 6. Report client connection values from the deploy and verify outputs.
 7. Optionally render generic Clash/Mihomo proxy YAML snippets when the user wants client config material:
    ```bash
-   scripts/render-clash-proxies.py --label Singapore --line-ip 203.0.113.10 --domain line.example.com --direct-uuid ... --landing-uuid ... --reality-public-key ... --reality-short-id ... --xhttp-path ...
+   scripts/render-clash-proxies.py --label "$LINE_LABEL" --line-ip "$LINE_PUBLIC_IPV4" --domain "$DOMAIN" --direct-uuid "$DIRECT_UUID" --landing-uuid "$LANDING_UUID" --reality-public-key "$REALITY_PUBLIC_KEY" --reality-short-id "$REALITY_SHORT_ID" --reality-server-name "$REALITY_SERVER_NAME" --xhttp-path "$XHTTP_PATH"
    ```
 
 ## Script Rules

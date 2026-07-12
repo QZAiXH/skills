@@ -9,7 +9,7 @@ Run on a landing server as root.
 
 Required env:
   LINE_WG_PUBLIC_KEY   line server WireGuard public key
-  LINE_ALLOWED_IP      line server WG address, for example 10.88.0.3/32
+  LINE_ALLOWED_IP      line server WG address
 
 Recommended env:
   LINE_PUBLIC_IP       line server public IP; allows 51820/udp from it in UFW
@@ -18,7 +18,7 @@ Optional env:
   WG_IFACE             default: wg0
   WG_CONF              default: /etc/wireguard/WG_IFACE.conf
   OUT_IFACE            outbound interface for NAT; auto-detected
-  WG_NAT_CIDR          NAT source CIDR; default: first IPv4 CIDR on WG_IFACE
+  WG_NAT_CIDR          NAT source CIDR; default: first connected IPv4 route on WG_IFACE
   WG_PORT              default: current wg listen port or 51820
 
 Modes:
@@ -62,11 +62,12 @@ command -v ufw >/dev/null 2>&1 || die "missing ufw"
 [ -f "$WG_CONF" ] || die "missing $WG_CONF"
 wg show "$WG_IFACE" >/dev/null 2>&1 || die "$WG_IFACE is not active"
 
-OUT_IFACE="${OUT_IFACE:-$(ip route get 1.1.1.1 | awk '{for (i=1;i<=NF;i++) if ($i=="dev") {print $(i+1); exit}}')}"
+OUT_IFACE="${OUT_IFACE:-$(ip route show default | awk '/^default/ {for (i=1;i<=NF;i++) if ($i=="dev") {print $(i+1); exit}}')}"
 [ -n "$OUT_IFACE" ] || die "cannot detect OUT_IFACE"
 WG_PORT="${WG_PORT:-$(wg show "$WG_IFACE" listen-port 2>/dev/null || true)}"
 WG_PORT="${WG_PORT:-51820}"
-WG_NAT_CIDR="${WG_NAT_CIDR:-$(ip -4 addr show dev "$WG_IFACE" | awk '/inet / {print $2; exit}')}"
+WG_NAT_CIDR="${WG_NAT_CIDR:-$(ip -4 route show dev "$WG_IFACE" scope link | awk '{print $1; exit}')}"
+WG_NAT_CIDR="${WG_NAT_CIDR:-$LINE_ALLOWED_IP}"
 [ -n "$WG_NAT_CIDR" ] || die "cannot detect WG_NAT_CIDR"
 
 if ! wg show "$WG_IFACE" allowed-ips | awk '{print $2}' | grep -Fxq "$LINE_ALLOWED_IP"; then

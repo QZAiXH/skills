@@ -10,6 +10,8 @@ Run on a target Ubuntu line server as root.
 Required env:
   DOMAIN                 XHTTP hostname
   CF_TOKEN or CF_Token   Cloudflare token for acme.sh DNS-01
+  REALITY_SERVER_NAME    REALITY server name
+  REALITY_TARGET         REALITY target host:port
 
 Optional env:
   LINE_LABEL             label for output, default: line
@@ -18,13 +20,12 @@ Optional env:
   DIRECT_UUID            generated when empty
   XHTTP_PATH             generated when empty
   REALITY_SHORT_ID       generated when empty
-  REALITY_SERVER_NAME    default: www.apple.com
-  REALITY_TARGET         default: www.apple.com:443
 
 Optional landing env, all required together:
-  LANDING_ENDPOINT       host:port, for example 198.51.100.20:51820
+  LANDING_ENDPOINT       host:port
   LANDING_PUBLIC_KEY     landing WireGuard public key
-  WG_ADDRESS             line WireGuard address, for example 10.88.0.3/32
+  WG_ADDRESS             line WireGuard address
+  LANDING_ALLOWED_IPS    comma-separated WireGuard allowed routes
   LANDING_UUID           generated when empty
 
 Modes:
@@ -38,13 +39,16 @@ print_env() {
   cat <<'EOF'
 DOMAIN=
 CF_TOKEN=
+REALITY_SERVER_NAME=
+REALITY_TARGET=
 LINE_LABEL=line
 SSH_PORT=22
 
 # Optional landing:
-# LANDING_ENDPOINT=198.51.100.20:51820
+# LANDING_ENDPOINT=
 # LANDING_PUBLIC_KEY=
-# WG_ADDRESS=10.88.0.3/32
+# WG_ADDRESS=
+# LANDING_ALLOWED_IPS=
 EOF
 }
 
@@ -65,9 +69,8 @@ DOMAIN="${DOMAIN:-}"
 CF_TOKEN="${CF_TOKEN:-${CF_Token:-}}"
 LINE_LABEL="${LINE_LABEL:-line}"
 SSH_PORT="${SSH_PORT:-22}"
-ACME_EMAIL="${ACME_EMAIL:-admin@${DOMAIN:-example.com}}"
-REALITY_SERVER_NAME="${REALITY_SERVER_NAME:-www.apple.com}"
-REALITY_TARGET="${REALITY_TARGET:-www.apple.com:443}"
+REALITY_SERVER_NAME="${REALITY_SERVER_NAME:-}"
+REALITY_TARGET="${REALITY_TARGET:-}"
 STATE_DIR="${STATE_DIR:-/root/xray-plan}"
 XHTTP_PORT="${XHTTP_PORT:-8443}"
 REALITY_PORT="${REALITY_PORT:-443}"
@@ -75,6 +78,7 @@ REALITY_PORT="${REALITY_PORT:-443}"
 LANDING_ENDPOINT="${LANDING_ENDPOINT:-}"
 LANDING_PUBLIC_KEY="${LANDING_PUBLIC_KEY:-}"
 WG_ADDRESS="${WG_ADDRESS:-}"
+LANDING_ALLOWED_IPS="${LANDING_ALLOWED_IPS:-}"
 LANDING_ENABLED=0
 if [ -n "$LANDING_ENDPOINT$LANDING_PUBLIC_KEY$WG_ADDRESS" ]; then
   [ -n "$LANDING_ENDPOINT" ] || die "LANDING_ENDPOINT is required when landing is enabled"
@@ -85,6 +89,9 @@ fi
 
 [ -n "$DOMAIN" ] || die "DOMAIN is required"
 [ -n "$CF_TOKEN" ] || die "CF_TOKEN or CF_Token is required"
+[ -n "$REALITY_SERVER_NAME" ] || die "REALITY_SERVER_NAME is required"
+[ -n "$REALITY_TARGET" ] || die "REALITY_TARGET is required"
+ACME_EMAIL="${ACME_EMAIL:-admin@$DOMAIN}"
 
 if [ "${DRY_RUN:-0}" = "1" ]; then
   echo "dry_run=1"
@@ -163,7 +170,7 @@ CERT="/etc/ssl/xray/${DOMAIN}.pem"
 KEY="/etc/ssl/xray/${DOMAIN}.key"
 
 export LINE_LABEL DOMAIN XHTTP_PORT REALITY_PORT DIRECT_UUID LANDING_UUID LANDING_ENABLED
-export WG_SECRET WG_ADDRESS LANDING_ENDPOINT LANDING_PUBLIC_KEY
+export WG_SECRET WG_ADDRESS LANDING_ENDPOINT LANDING_PUBLIC_KEY LANDING_ALLOWED_IPS
 export REALITY_PRIVATE REALITY_SERVER_NAME REALITY_TARGET REALITY_SHORT XHTTP_PATH CERT KEY
 
 python3 - <<'PY' > /usr/local/etc/xray/config.json
@@ -185,6 +192,10 @@ outbounds = [
 ]
 rules = [{"type": "field", "ip": ["geoip:private"], "outboundTag": "blocked"}]
 if landing:
+    allowed = os.environ.get("LANDING_ALLOWED_IPS", "")
+    allowed_ips = [item.strip() for item in allowed.split(",") if item.strip()]
+    if not allowed_ips:
+        allowed_ips = ["0.0.0.0/0"]
     outbounds.insert(1, {
         "tag": "landing-wireguard",
         "protocol": "wireguard",
@@ -194,7 +205,7 @@ if landing:
             "peers": [{
                 "endpoint": os.environ["LANDING_ENDPOINT"],
                 "publicKey": os.environ["LANDING_PUBLIC_KEY"],
-                "allowedIPs": ["0.0.0.0/0"],
+                "allowedIPs": allowed_ips,
                 "keepAlive": 25,
             }],
             "noKernelTun": True,

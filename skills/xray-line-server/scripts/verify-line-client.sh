@@ -13,7 +13,9 @@ Required env:
   DIRECT_UUID
   REALITY_PUBLIC_KEY
   REALITY_SHORT_ID
+  REALITY_SERVER_NAME
   XHTTP_PATH
+  TEST_URL
 
 Optional landing env:
   LANDING_UUID
@@ -23,7 +25,7 @@ Optional env:
   EXPECT_DIRECT_IP    default: LINE_IP
   REALITY_PORT        default: 443
   XHTTP_PORT          default: 8443
-  TEST_URL            default: https://ifconfig.me
+  SOCKS_LISTEN        default: 127.0.0.1
   BASE_PORT           default: 21800
 
 Modes:
@@ -48,14 +50,16 @@ need_env DOMAIN
 need_env DIRECT_UUID
 need_env REALITY_PUBLIC_KEY
 need_env REALITY_SHORT_ID
+need_env REALITY_SERVER_NAME
 need_env XHTTP_PATH
+need_env TEST_URL
 
 EXPECT_DIRECT_IP="${EXPECT_DIRECT_IP:-$LINE_IP}"
 EXPECT_LANDING_IP="${EXPECT_LANDING_IP:-}"
 LANDING_UUID="${LANDING_UUID:-}"
 REALITY_PORT="${REALITY_PORT:-443}"
 XHTTP_PORT="${XHTTP_PORT:-8443}"
-TEST_URL="${TEST_URL:-https://ifconfig.me}"
+SOCKS_LISTEN="${SOCKS_LISTEN:-127.0.0.1}"
 BASE_PORT="${BASE_PORT:-21800}"
 
 if [ "${DRY_RUN:-0}" = "1" ]; then
@@ -83,11 +87,11 @@ make_reality() {
   cat > "$file" <<EOF
 {
   "log": {"loglevel":"warning"},
-  "inbounds": [{"listen":"127.0.0.1","port":$port,"protocol":"socks","settings":{"udp":true}}],
+  "inbounds": [{"listen":"$SOCKS_LISTEN","port":$port,"protocol":"socks","settings":{"udp":true}}],
   "outbounds": [{
     "protocol":"vless",
     "settings":{"vnext":[{"address":"$LINE_IP","port":$REALITY_PORT,"users":[{"id":"$uuid","encryption":"none","flow":"xtls-rprx-vision"}]}]},
-    "streamSettings":{"network":"raw","security":"reality","realitySettings":{"serverName":"www.apple.com","fingerprint":"chrome","publicKey":"$REALITY_PUBLIC_KEY","shortId":"$REALITY_SHORT_ID","spiderX":"/"}}
+    "streamSettings":{"network":"raw","security":"reality","realitySettings":{"serverName":"$REALITY_SERVER_NAME","fingerprint":"chrome","publicKey":"$REALITY_PUBLIC_KEY","shortId":"$REALITY_SHORT_ID","spiderX":"/"}}
   }]
 }
 EOF
@@ -98,7 +102,7 @@ make_xhttp() {
   cat > "$file" <<EOF
 {
   "log": {"loglevel":"warning"},
-  "inbounds": [{"listen":"127.0.0.1","port":$port,"protocol":"socks","settings":{"udp":true}}],
+  "inbounds": [{"listen":"$SOCKS_LISTEN","port":$port,"protocol":"socks","settings":{"udp":true}}],
   "outbounds": [{
     "protocol":"vless",
     "settings":{"vnext":[{"address":"$DOMAIN","port":$XHTTP_PORT,"users":[{"id":"$uuid","encryption":"none"}]}]},
@@ -113,7 +117,7 @@ run_client() {
   xray run -test -config "$file" >/dev/null
   (timeout 45 xray run -config "$file" >"$workdir/$name.log" 2>&1 & echo $! > "$workdir/$name.pid")
   sleep 2
-  curl -4 -fsS --socks5-hostname "127.0.0.1:$port" --max-time 25 "$TEST_URL"
+  curl -4 -fsS --socks5-hostname "$SOCKS_LISTEN:$port" --max-time 25 "$TEST_URL"
 }
 
 rd_port=$((BASE_PORT + 1))
