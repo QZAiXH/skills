@@ -1,18 +1,20 @@
 ---
 name: tag
-description: 指定用户提供的 tag，调用本仓库 .codex/skills/release-notes 生成中文发布说明，创建带发布说明的 annotated tag 并推送到 origin，由 CI/CD 自动创建 GitHub Release。用于用户要求自动打 tag、发布版本 tag、推送 tag、用 release notes 发版、触发发布流水线等场景。必须要求用户明确给出 tag，禁止自行推断、递增或生成 tag 名。
+description: 指定用户提供的 tag，复用当前可用的 release-notes 技能生成中文发布说明，创建带发布说明的 annotated tag 并推送到 origin，由 CI/CD 自动创建 GitHub Release。用于用户要求自动打 tag、发布版本 tag、推送 tag、用 release notes 发版、触发发布流水线等场景。必须要求用户明确给出 tag，禁止自行推断、递增或生成 tag 名；不要假设 release-notes 技能的安装目录。
 ---
 
 # Tag
 
-用用户明确指定的 tag 生成发布说明，创建 annotated tag 并推送到远端以触发发布流水线。这个技能只编排 tag 发布流程，发布说明必须复用本仓库的 `.codex/skills/release-notes`。
+用用户明确指定的 tag 生成发布说明，创建 annotated tag 并推送到远端以触发发布流水线。这个技能只编排 tag 发布流程，发布说明必须复用当前可用的 `release-notes` 技能。
 
 ## 硬性规则
 
 - 必须由用户提供准确 tag。用户没有给 tag 时，先询问 tag，不要从历史 tag、日期、版本文件、提交信息或分支名推断。
 - 只基于已提交的 `HEAD` 生成发布说明。工作区有未提交变更时，明确提醒这些变更不会包含在默认发布说明中。
-- 不能使用 `gh --generate-notes` 替代 `.codex/skills/release-notes`。
-- 发布说明文件必须通过 `.codex/skills/release-notes/scripts/validate_release_notes.py` 校验后，才能创建 tag 或推送 tag；校验失败时停止发布并修正文案。
+- 必须根据当前会话可用技能列表解析 `release-notes` 技能的实际来源，把 `release-notes/SKILL.md` 所在目录记为 `RELEASE_NOTES_SKILL_DIR`；禁止假设任何固定安装路径。
+- 如果当前环境没有可用的 `release-notes` 技能，或该技能目录缺少所需脚本，停止发布并提示用户安装、启用或修复该技能；不要改用 GitHub 自动生成说明。
+- 不能使用 `gh --generate-notes` 替代 `release-notes` 技能。
+- 发布说明文件必须通过 `$RELEASE_NOTES_SKILL_DIR/scripts/validate_release_notes.py` 校验后，才能创建 tag 或推送 tag；校验失败时停止发布并修正文案。
 - 必须创建 annotated tag，且 tag message 必须使用校验通过的发布说明：`git tag -a "$TAG" -F "$NOTES_FILE" HEAD`。禁止创建 lightweight tag。
 - 禁止直接创建 GitHub Release，包括 `gh release create` 和 `gh release create --target`；仓库 CI/CD 会在 tag push 后自动创建或更新 Release。
 - 遇到鉴权、权限或远端拒绝问题时，不要尝试处理凭据；保留发布说明文件路径，并把用户可以自行执行的命令列出来。
@@ -36,11 +38,13 @@ git ls-remote --tags origin "$TAG"
 如果本地或远端已有同名 tag，停止并让用户决定是否换 tag 或处理已有 tag。
 
 3. 调用 release-notes 技能：
-   - 读取 `.codex/skills/release-notes/SKILL.md`。
+   - 确认当前会话有可用的 `release-notes` 技能。
+   - 读取该技能实际来源位置的 `SKILL.md`，不要手写或猜测安装路径。
+   - 将该 `SKILL.md` 的父目录记为 `RELEASE_NOTES_SKILL_DIR`，后续脚本都从这个目录调用。
    - 按该技能流程运行上下文收集脚本，例如：
 
 ```bash
-python3 .codex/skills/release-notes/scripts/collect_release_context.py --repo . --target-ref HEAD
+python3 "$RELEASE_NOTES_SKILL_DIR/scripts/collect_release_context.py" --repo . --target-ref HEAD
 ```
 
    - 生成中文 GitHub Releases 风格发布说明。
@@ -53,7 +57,7 @@ NOTES_FILE="/tmp/release-notes-${TAG}.md"
    - 校验发布说明文件结构，确保不是裸项目符号列表，也不是上下文收集脚本输出：
 
 ```bash
-python3 .codex/skills/release-notes/scripts/validate_release_notes.py "$NOTES_FILE"
+python3 "$RELEASE_NOTES_SKILL_DIR/scripts/validate_release_notes.py" "$NOTES_FILE"
 ```
 
    - 如果校验失败，先修改 `$NOTES_FILE` 并重新运行校验；不要继续执行 `git tag` 或 `git push`。
@@ -105,7 +109,7 @@ git push origin "$TAG"
 修正后重新运行：
 
 ```bash
-python3 .codex/skills/release-notes/scripts/validate_release_notes.py "$NOTES_FILE"
+python3 "$RELEASE_NOTES_SKILL_DIR/scripts/validate_release_notes.py" "$NOTES_FILE"
 ```
 
 ## 最终回复
